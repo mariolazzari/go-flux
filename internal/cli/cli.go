@@ -13,12 +13,12 @@ func Parse(args []string) (Options, error) {
 	var opts Options
 
 	switch args[0] {
-	case "-ria":
-		opts.Format = "ria"
-	case "-fe1":
+	case "-riafam1", "-r1":
+		opts.Format = "riafam1"
+	case "-riafam2", "-r2":
+		opts.Format = "riafam2"
+	case "-fe1", "-f1":
 		opts.Format = "fe1"
-	case "-fe2":
-		opts.Format = "fe2"
 	default:
 		return Options{}, fmt.Errorf("%w: %s", ErrUnknownFormat, args[0])
 	}
@@ -44,18 +44,22 @@ Usage:
   flux <format> <file>
 
 Formats:
-  -ria    Validate RIA files
-  -fe1    Validate FE1 files
-  -fe2    Validate FE2 files
+  -riafam1, -r1    Validate RIA FAM1 files
+  -riafam2, -r2    Validate RIA FAM2 files
+  -fe1, -f1        Validate FE1 files
 
 Examples:
-  flux -ria file.txt
+  flux -riafam1 file.txt
+  flux -r1 file.txt
+
+  flux -riafam2 file.txt
+  flux -r2 file.txt
+
   flux -fe1 file.txt
-  flux -fe2 file.txt
+  flux -f1 file.txt
 
 Options:
-  flux -h
-  flux --help
+  -h, --help       Display usage instructions
 `)
 }
 

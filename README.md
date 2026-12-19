@@ -1,16 +1,16 @@
 # Flux
 
-**Flux** is a command-line tool written in Go for validating fixed-width healthcare data files.
+**Flux** is a command-line tool written in Go for validating and normalizing fixed-width healthcare data files.
 
-It checks file structure, field lengths, field formats and data consistency according to the specifications of each supported format.
+It checks record structure, field lengths, field formats and data consistency according to the specifications of each supported format.
 
 ## Supported formats
 
-| Format | Description | Status |
-|---|---|---|
-| RIA | Healthcare services reporting | In development |
-| FE1 | FE1 reporting | Planned |
-| FE2 | FE2 reporting | Planned |
+| Format | Extended option | Short option | Status |
+|---|---|---|---|
+| RIA FAM1 | `-riafam1` | `-r1` | In development |
+| RIA FAM2 | `-riafam2` | `-r2` | Planned |
+| FE1 | `-fe1` | `-f1` | Planned |
 
 ## Requirements
 
@@ -41,28 +41,31 @@ flux <format> <file>
 
 | Option | Description |
 |---|---|
-| `-ria` | Validate RIA files |
-| `-fe1` | Validate FE1 files |
-| `-fe2` | Validate FE2 files |
+| `-riafam1`, `-r1` | Validate and normalize RIA FAM1 files |
+| `-riafam2`, `-r2` | Validate RIA FAM2 files |
+| `-fe1`, `-f1` | Validate FE1 files |
 
 ### Examples
 
-Validate an RIA file:
+RIA FAM1:
 
 ```bash
-flux -ria file.txt
+flux -riafam1 file.txt
+flux -r1 file.txt
 ```
 
-Validate an FE1 file:
+RIA FAM2:
+
+```bash
+flux -riafam2 file.txt
+flux -r2 file.txt
+```
+
+FE1:
 
 ```bash
 flux -fe1 file.txt
-```
-
-Validate an FE2 file:
-
-```bash
-flux -fe2 file.txt
+flux -f1 file.txt
 ```
 
 Display usage instructions:
@@ -73,11 +76,11 @@ flux -h
 flux --help
 ```
 
-## RIA format
+## RIA FAM1 format
 
-The RIA validator checks fixed-width records according to the following specification.
+RIA FAM1 uses fixed-width records.
 
-**Record length: 80 characters**
+**Record length: 80 bytes**
 
 | # | Field | Length |
 |---:|---|---:|
@@ -97,19 +100,55 @@ The RIA validator checks fixed-width records according to the following specific
 
 ### Field specifications
 
-- ATSASST code: `327`
-- Structure code: `030428`
-- Contact date: `DDMMYYYY`
-- Healthcare assistance code: 8 spaces allowed
-- Tax code: 16 characters
-- Sex: `1` (male) or `2` (female)
-- Birth date: `DDMMYYYY`
-- Residence: 6-digit ISTAT municipality code
-- Unique service contact: 8-digit progressive number
-- Internal prescription progressive: `00`
-- Record destination: 1 space
-- Record type: `1`
-- Reserved field: 12 spaces
+| Field | Validation |
+|---|---|
+| COD. ATSASST | `327` |
+| COD. STRUTTURA | `030428` |
+| DATA CONTATTO | Valid date, `DDMMYYYY` |
+| COD. SANIT. ASS. | 8 spaces allowed |
+| COD. FISC. | 16 uppercase alphanumeric characters |
+| SESSO | `1` (male) or `2` (female) |
+| DATA NASCITA | Valid date, `DDMMYYYY` |
+| RESIDENZA ANAGRAFICA | 6 digits |
+| CONTATTO UNIVOCO PRESTAZ. | 8 digits |
+| PROGRESS. INTERNO PRESCRIZ. | `00` |
+| DESTINAZIONE RECORD | 1 space |
+| TIPO RECORD | `1` |
+| CAMPO RISERVA | 12 spaces |
+
+## RIA FAM1 normalization
+
+RIA FAM1 processing includes automatic normalization of the reserved field.
+
+For every record:
+
+1. Trailing spaces are removed.
+2. Exactly 12 spaces are appended.
+3. The normalized record is validated.
+4. The normalized content is written back to the original file.
+
+The resulting record length must be exactly 80 bytes.
+
+**Important:** normalization modifies the original input file. Keep a backup before processing important data.
+
+## Validation report
+
+Flux reports:
+
+- Total number of records.
+- Number of valid records.
+- Number of invalid records.
+- Line number for each validation error.
+- Field name and position.
+- Invalid value and error description.
+
+### Exit codes
+
+| Code | Description |
+|---:|---|
+| `0` | Validation successful |
+| `1` | Validation failed or execution error |
+| `2` | Invalid command-line arguments |
 
 ## Project structure
 
@@ -122,7 +161,8 @@ flux/
 │   ├── cli/
 │   │   └── cli.go
 │   └── ria/
-│       └── ria.go
+│       ├── ria.go
+│       └── record.go
 ├── go.mod
 └── README.md
 ```

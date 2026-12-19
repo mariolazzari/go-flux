@@ -23,9 +23,9 @@ func main() {
 	}
 
 	switch opts.Format {
-	case "ria":
+	case "riafam1":
 		err = ria.Validate(opts.File)
-	case "fe1", "fe2":
+	case "riafam2", "fe1":
 		err = fmt.Errorf("format %s is not implemented yet", opts.Format)
 	}
 
