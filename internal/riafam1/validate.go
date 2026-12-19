@@ -1,4 +1,4 @@
-package ria
+package riafam1
 
 import (
 	"bufio"
@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 )
-
-const recordLength = 80
 
 var ErrValidationFailed = errors.New("validation failed")
 
@@ -57,8 +55,7 @@ func validateFile(file *os.File) (Result, error) {
 
 	for lineNumber := 1; scanner.Scan(); lineNumber++ {
 		line := strings.TrimSuffix(scanner.Text(), "\r")
-
-		line = strings.TrimRight(line, " ") + "            "
+		line = strings.TrimRight(line, " ") + strings.Repeat(" ", 12)
 
 		result.Total++
 
@@ -82,7 +79,9 @@ func validateFile(file *os.File) (Result, error) {
 		return result, errors.New("input file contains no records")
 	}
 
-	if err := os.WriteFile(file.Name(), []byte(strings.Join(records, "\r\n")+"\r\n"), 0644); err != nil {
+	content := strings.Join(records, "\r\n") + "\r\n"
+
+	if err := os.WriteFile(file.Name(), []byte(content), 0644); err != nil {
 		return result, fmt.Errorf("writing normalized file: %w", err)
 	}
 
@@ -90,25 +89,23 @@ func validateFile(file *os.File) (Result, error) {
 }
 
 func validateRecord(line string, lineNumber int) []Issue {
-	line = strings.TrimRight(line, " ") + "            "
-
 	var issues []Issue
 
-	if len(line) != recordLength {
-		return []Issue{
-			{
-				Line:     lineNumber,
-				Field:    "RECORD",
-				Position: "1-80",
-				Value:    fmt.Sprintf("%d bytes", len(line)),
-				Message:  fmt.Sprintf("expected %d bytes", recordLength),
-			},
-		}
+	if len(line) != RecordLength {
+		return []Issue{{
+			Line:     lineNumber,
+			Field:    "RECORD",
+			Position: "1-80",
+			Value:    fmt.Sprintf("%d bytes", len(line)),
+			Message:  fmt.Sprintf("expected %d bytes", RecordLength),
+		}}
 	}
 
 	record := ParseRecord(line)
 
-	add := func(field Field, value, message string) {
+	add := func(index int, value, message string) {
+		field := fields[index]
+
 		issues = append(issues, Issue{
 			Line:     lineNumber,
 			Field:    field.Name,
@@ -119,55 +116,51 @@ func validateRecord(line string, lineNumber int) []Issue {
 	}
 
 	if record.ATSASST != "327" {
-		add(fields[0], record.ATSASST, "expected 327")
+		add(0, record.ATSASST, "expected 327")
 	}
 
 	if record.Structure != "030428" {
-		add(fields[1], record.Structure, "expected 030428")
+		add(1, record.Structure, "expected 030428")
 	}
 
 	if !validDate(record.ContactDate) {
-		add(fields[2], record.ContactDate, "invalid date, expected DDMMYYYY")
-	}
-
-	if record.HealthCode != "        " && len(record.HealthCode) != 8 {
-		add(fields[3], record.HealthCode, "expected 8 spaces or 8 characters")
+		add(2, record.ContactDate, "invalid date, expected DDMMYYYY")
 	}
 
 	if !validTaxCode(record.TaxCode) {
-		add(fields[4], record.TaxCode, "expected 16 uppercase alphanumeric characters")
+		add(4, record.TaxCode, "expected 16 uppercase alphanumeric characters")
 	}
 
 	if record.Sex != "1" && record.Sex != "2" {
-		add(fields[5], record.Sex, "expected 1 or 2")
+		add(5, record.Sex, "expected 1 or 2")
 	}
 
 	if !validDate(record.BirthDate) {
-		add(fields[6], record.BirthDate, "invalid date, expected DDMMYYYY")
+		add(6, record.BirthDate, "invalid date, expected DDMMYYYY")
 	}
 
 	if !isDigits(record.Residence) {
-		add(fields[7], record.Residence, "expected 6 digits")
+		add(7, record.Residence, "expected 6 digits")
 	}
 
 	if !isDigits(record.ContactID) {
-		add(fields[8], record.ContactID, "expected 8 digits")
+		add(8, record.ContactID, "expected 8 digits")
 	}
 
 	if record.Progressive != "00" {
-		add(fields[9], record.Progressive, "expected 00")
+		add(9, record.Progressive, "expected 00")
 	}
 
 	if record.Destination != " " {
-		add(fields[10], record.Destination, "expected a space")
+		add(10, record.Destination, "expected a space")
 	}
 
 	if record.RecordType != "1" {
-		add(fields[11], record.RecordType, "expected 1")
+		add(11, record.RecordType, "expected 1")
 	}
 
-	if record.Reserved != "            " {
-		add(fields[12], record.Reserved, "expected 12 spaces")
+	if record.Reserved != strings.Repeat(" ", 12) {
+		add(12, record.Reserved, "expected 12 spaces")
 	}
 
 	return issues
@@ -213,9 +206,9 @@ func isDigits(value string) bool {
 
 func printReport(filename string, result Result) {
 	fmt.Println()
-	fmt.Println("FLUX - RIA VALIDATOR")
+	fmt.Println("FLUX - RIA FAM1 VALIDATOR")
 	fmt.Printf("File: %s\n", filename)
-	fmt.Printf("Record length: %d bytes\n", recordLength)
+	fmt.Printf("Record length: %d bytes\n", RecordLength)
 	fmt.Println(strings.Repeat("-", 50))
 
 	for _, issue := range result.Issues {

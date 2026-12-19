@@ -177,3 +177,68 @@ No external dependencies are required.
 ## License
 
 To be defined.
+
+## Build for multiple platforms
+
+Flux supports Windows, Linux and macOS.
+
+Go allows cross-compilation without requiring a separate compiler for each target platform.
+
+### Build for the current platform
+
+```bash
+go build -o flux ./cmd/flux
+```
+
+### Cross-compilation
+
+Build executables for all supported platforms:
+
+**Windows**
+
+```bash
+GOOS=windows GOARCH=amd64 go build -o flux-windows-amd64.exe ./cmd/flux
+```
+
+**Linux**
+
+```bash
+GOOS=linux GOARCH=amd64 go build -o flux-linux-amd64 ./cmd/flux
+```
+
+**macOS Intel**
+
+```bash
+GOOS=darwin GOARCH=amd64 go build -o flux-darwin-amd64 ./cmd/flux
+```
+
+**macOS Apple Silicon**
+
+```bash
+GOOS=darwin GOARCH=arm64 go build -o flux-darwin-arm64 ./cmd/flux
+```
+
+### Build matrix
+
+| Operating system | Architecture | Output |
+|---|---|---|
+| Windows | amd64 | `flux-windows-amd64.exe` |
+| Linux | amd64 | `flux-linux-amd64` |
+| macOS | amd64 | `flux-darwin-amd64` |
+| macOS | arm64 | `flux-darwin-arm64` |
+
+### Build all platforms
+
+Run the following commands from the project root:
+
+```bash
+GOOS=windows GOARCH=amd64 go build -o flux.exe ./cmd/flux
+
+GOOS=linux GOARCH=amd64 go build -o flux ./cmd/flux
+
+GOOS=darwin GOARCH=amd64 go build -o flux ./cmd/flux
+
+GOOS=darwin GOARCH=arm64 go build -o flux ./cmd/flux
+```
+
+All builds use the Go standard library and do not require external dependencies.
