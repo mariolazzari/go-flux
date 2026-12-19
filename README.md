@@ -6,11 +6,11 @@ It checks record structure, field lengths, field formats and data consistency ac
 
 ## Supported formats
 
-| Format | Extended option | Short option | Status |
-|---|---|---|---|
-| RIA FAM1 | `-riafam1` | `-r1` | In development |
-| RIA FAM2 | `-riafam2` | `-r2` | Planned |
-| FE1 | `-fe1` | `-f1` | Planned |
+| Format   | Extended option | Short option | Status         |
+| -------- | --------------- | ------------ | -------------- |
+| RIA FAM1 | `-riafam1`      | `-r1`        | In development |
+| RIA FAM2 | `-riafam2`      | `-r2`        | In development |
+| FE1      | `-fe1`          | `-f1`        | Planned        |
 
 ## Requirements
 
@@ -39,11 +39,11 @@ flux <format> <file>
 
 ### Available formats
 
-| Option | Description |
-|---|---|
+| Option            | Description                           |
+| ----------------- | ------------------------------------- |
 | `-riafam1`, `-r1` | Validate and normalize RIA FAM1 files |
-| `-riafam2`, `-r2` | Validate RIA FAM2 files |
-| `-fe1`, `-f1` | Validate FE1 files |
+| `-riafam2`, `-r2` | Validate and normalize RIA FAM2 files |
+| `-fe1`, `-f1`     | Validate FE1 files                    |
 
 ### Examples
 
@@ -82,39 +82,39 @@ RIA FAM1 uses fixed-width records.
 
 **Record length: 80 bytes**
 
-| # | Field | Length |
-|---:|---|---:|
-| 1 | COD. ATSASST | 3 |
-| 2 | COD. STRUTTURA | 6 |
-| 3 | DATA CONTATTO | 8 |
-| 4 | COD. SANIT. ASS. | 8 |
-| 5 | COD. FISC. | 16 |
-| 6 | SESSO | 1 |
-| 7 | DATA NASCITA | 8 |
-| 8 | RESIDENZA ANAGRAFICA | 6 |
-| 9 | CONTATTO UNIVOCO PRESTAZ. | 8 |
-| 10 | PROGRESS. INTERNO PRESCRIZ. | 2 |
-| 11 | DESTINAZIONE RECORD | 1 |
-| 12 | TIPO RECORD | 1 |
-| 13 | CAMPO RISERVA | 12 |
+|   # | Field                       | Length |
+| --: | --------------------------- | -----: |
+|   1 | COD. ATSASST                |      3 |
+|   2 | COD. STRUTTURA              |      6 |
+|   3 | DATA CONTATTO               |      8 |
+|   4 | COD. SANIT. ASS.            |      8 |
+|   5 | COD. FISC.                  |     16 |
+|   6 | SESSO                       |      1 |
+|   7 | DATA NASCITA                |      8 |
+|   8 | RESIDENZA ANAGRAFICA        |      6 |
+|   9 | CONTATTO UNIVOCO PRESTAZ.   |      8 |
+|  10 | PROGRESS. INTERNO PRESCRIZ. |      2 |
+|  11 | DESTINAZIONE RECORD         |      1 |
+|  12 | TIPO RECORD                 |      1 |
+|  13 | CAMPO RISERVA               |     12 |
 
 ### Field specifications
 
-| Field | Validation |
-|---|---|
-| COD. ATSASST | `327` |
-| COD. STRUTTURA | `030428` |
-| DATA CONTATTO | Valid date, `DDMMYYYY` |
-| COD. SANIT. ASS. | 8 spaces allowed |
-| COD. FISC. | 16 uppercase alphanumeric characters |
-| SESSO | `1` (male) or `2` (female) |
-| DATA NASCITA | Valid date, `DDMMYYYY` |
-| RESIDENZA ANAGRAFICA | 6 digits |
-| CONTATTO UNIVOCO PRESTAZ. | 8 digits |
-| PROGRESS. INTERNO PRESCRIZ. | `00` |
-| DESTINAZIONE RECORD | 1 space |
-| TIPO RECORD | `1` |
-| CAMPO RISERVA | 12 spaces |
+| Field                       | Validation                           |
+| --------------------------- | ------------------------------------ |
+| COD. ATSASST                | `327`                                |
+| COD. STRUTTURA              | `030428`                             |
+| DATA CONTATTO               | Valid date, `DDMMYYYY`               |
+| COD. SANIT. ASS.            | 8 spaces allowed                     |
+| COD. FISC.                  | 16 uppercase alphanumeric characters |
+| SESSO                       | `1` (male) or `2` (female)           |
+| DATA NASCITA                | Valid date, `DDMMYYYY`               |
+| RESIDENZA ANAGRAFICA        | 6 digits                             |
+| CONTATTO UNIVOCO PRESTAZ.   | 8 digits                             |
+| PROGRESS. INTERNO PRESCRIZ. | `00`                                 |
+| DESTINAZIONE RECORD         | 1 space                              |
+| TIPO RECORD                 | `1`                                  |
+| CAMPO RISERVA               | 12 spaces                            |
 
 ## RIA FAM1 normalization
 
@@ -131,6 +131,24 @@ The resulting record length must be exactly 80 bytes.
 
 **Important:** normalization modifies the original input file. Keep a backup before processing important data.
 
+## RIA FAM2 format
+
+RIA FAM2 uses fixed-width records.
+
+**Record length: 218 bytes**
+
+The format includes 45 fields covering booking information, patient data, prescription details, procedures, costs and record metadata.
+
+The FAM2 validator is being developed independently from FAM1. Its normalization uses a reserved field of 6 spaces.
+
+Detailed field validation rules will be documented as the implementation is finalized.
+
+## FE1 format
+
+FE1 validation is planned.
+
+Its record structure and validation rules will be documented when the format specification is implemented.
+
 ## Validation report
 
 Flux reports:
@@ -144,11 +162,11 @@ Flux reports:
 
 ### Exit codes
 
-| Code | Description |
-|---:|---|
-| `0` | Validation successful |
-| `1` | Validation failed or execution error |
-| `2` | Invalid command-line arguments |
+| Code | Description                                                  |
+| ---: | ------------------------------------------------------------ |
+|  `0` | Validation successful                                        |
+|  `1` | Validation failed or execution error                         |
+|  `2` | Invalid command-line arguments or unsupported implementation |
 
 ## Project structure
 
@@ -158,14 +176,27 @@ flux/
 │   └── flux/
 │       └── main.go
 ├── internal/
-│   ├── cli/
-│   │   └── cli.go
-│   └── ria/
-│       ├── ria.go
-│       └── record.go
+│   ├── riafam1/
+│   │   ├── record.go
+│   │   └── validate.go
+│   ├── riafam2/
+│   │   ├── record.go
+│   │   └── validate.go
+│   └── fe1/
+│       └── validate.go
 ├── go.mod
 └── README.md
 ```
+
+Each format has its own Go package, responsible for:
+
+- Record structure and field definitions.
+- Fixed-width record parsing.
+- Format-specific validation.
+- File normalization.
+- Validation reporting.
+
+This separation keeps the formats independent and allows future cross-validation between different file types without coupling their parsers.
 
 ## Technology
 
@@ -220,25 +251,25 @@ GOOS=darwin GOARCH=arm64 go build -o flux-darwin-arm64 ./cmd/flux
 
 ### Build matrix
 
-| Operating system | Architecture | Output |
-|---|---|---|
-| Windows | amd64 | `flux-windows-amd64.exe` |
-| Linux | amd64 | `flux-linux-amd64` |
-| macOS | amd64 | `flux-darwin-amd64` |
-| macOS | arm64 | `flux-darwin-arm64` |
+| Operating system | Architecture | Output                   |
+| ---------------- | ------------ | ------------------------ |
+| Windows          | amd64        | `flux-windows-amd64.exe` |
+| Linux            | amd64        | `flux-linux-amd64`       |
+| macOS            | amd64        | `flux-darwin-amd64`      |
+| macOS            | arm64        | `flux-darwin-arm64`      |
 
 ### Build all platforms
 
 Run the following commands from the project root:
 
 ```bash
-GOOS=windows GOARCH=amd64 go build -o flux.exe ./cmd/flux
+GOOS=windows GOARCH=amd64 go build -o flux-windows-amd64.exe ./cmd/flux
 
-GOOS=linux GOARCH=amd64 go build -o flux ./cmd/flux
+GOOS=linux GOARCH=amd64 go build -o flux-linux-amd64 ./cmd/flux
 
-GOOS=darwin GOARCH=amd64 go build -o flux ./cmd/flux
+GOOS=darwin GOARCH=amd64 go build -o flux-darwin-amd64 ./cmd/flux
 
-GOOS=darwin GOARCH=arm64 go build -o flux ./cmd/flux
+GOOS=darwin GOARCH=arm64 go build -o flux-darwin-arm64 ./cmd/flux
 ```
 
 All builds use the Go standard library and do not require external dependencies.
