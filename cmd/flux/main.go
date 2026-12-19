@@ -4,48 +4,32 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/mariolazzari/go-flux/internal/cli"
 	"github.com/mariolazzari/go-flux/internal/fe1"
 	"github.com/mariolazzari/go-flux/internal/riafam1"
 	"github.com/mariolazzari/go-flux/internal/riafam2"
 )
 
-const usage = `Flux - Fixed-width file validator
-
-Usage:
-  flux <format> <filename>
-
-Formats:
-  -riafam1, -r1    Validate RIA FAM1
-  -riafam2, -r2    Validate RIA FAM2
-  -fe1,    -f1     Validate FE1
-
-Examples:
-  flux -r1 riafam1.txt
-  flux -r2 riafam2.txt
-  flux -f1 fe1.txt
-
-Options:
-  -h, --help       Show this help
-`
-
+// main executes the application and exits with the returned status code.
 func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
+// run parses the command-line arguments and executes the requested validation.
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, cli.Usage())
 		return 2
 	}
 
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Print(usage)
+	if cli.IsHelp(args) && len(args) == 1 {
+		fmt.Print(cli.Usage())
 		return 0
 	}
 
 	if len(args) != 2 {
 		fmt.Fprintln(os.Stderr, "Error: expected a format and a filename.")
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, cli.Usage())
 		return 2
 	}
 
@@ -57,16 +41,13 @@ func run(args []string) int {
 	switch format {
 	case "-riafam1", "-r1":
 		validate = riafam1.Validate
-
 	case "-riafam2", "-r2":
 		validate = riafam2.Validate
-
 	case "-fe1", "-f1":
 		validate = fe1.Validate
-
 	default:
 		fmt.Fprintf(os.Stderr, "Error: unsupported format %q.\n", format)
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, cli.Usage())
 		return 2
 	}
 

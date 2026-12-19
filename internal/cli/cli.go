@@ -3,20 +3,42 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 )
 
+// Options contains the parsed command-line options.
 type Options struct {
 	Format string
 	File   string
 }
 
+// Command-line parsing errors.
 var (
 	ErrMissingFormat = errors.New("missing format")
 	ErrMissingFile   = errors.New("missing input file")
 	ErrUnknownFormat = errors.New("unknown format")
 )
 
+// usage contains the command-line usage instructions.
+const usage = `Flux - Fixed-width file validator
+
+Usage:
+  flux <format> <filename>
+
+Formats:
+  -riafam1, -r1    Validate RIA FAM1
+  -riafam2, -r2    Validate RIA FAM2
+  -fe1,    -f1     Validate FE1
+
+Examples:
+  flux -r1 riafam1.txt
+  flux -r2 riafam2.txt
+  flux -f1 fe1.txt
+
+Options:
+  -h, --help       Show this help
+`
+
+// Parse validates the command-line arguments and returns the corresponding options.
 func Parse(args []string) (Options, error) {
 	if len(args) == 0 {
 		return Options{}, ErrMissingFormat
@@ -40,7 +62,7 @@ func Parse(args []string) (Options, error) {
 	}
 
 	if len(args) > 2 {
-		return Options{}, fmt.Errorf("too many arguments")
+		return Options{}, errors.New("too many arguments")
 	}
 
 	opts.File = args[1]
@@ -48,33 +70,12 @@ func Parse(args []string) (Options, error) {
 	return opts, nil
 }
 
-func Usage() {
-	fmt.Fprintln(os.Stderr, `
-FLUX - Fixed Width File Validator
-
-Usage:
-  flux <format> <file>
-
-Formats:
-  -riafam1, -r1    Validate RIA FAM1 files
-  -riafam2, -r2    Validate RIA FAM2 files
-  -fe1, -f1        Validate FE1 files
-
-Examples:
-  flux -riafam1 file.txt
-  flux -r1 file.txt
-
-  flux -riafam2 file.txt
-  flux -r2 file.txt
-
-  flux -fe1 file.txt
-  flux -f1 file.txt
-
-Options:
-  -h, --help       Display usage instructions
-`)
+// Usage returns the command-line usage instructions.
+func Usage() string {
+	return usage
 }
 
+// IsHelp reports whether the help option was provided.
 func IsHelp(args []string) bool {
 	return len(args) > 0 && (args[0] == "-h" || args[0] == "--help")
 }

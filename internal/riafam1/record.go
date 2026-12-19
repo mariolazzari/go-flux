@@ -1,11 +1,10 @@
 package riafam1
 
-type Field struct {
-	Name  string
-	Start int
-	End   int
-}
+// RecordLength defines the expected length of a RIA FAM1 fixed-width record.
+const RecordLength = 80
 
+// Record represents a parsed RIA FAM1 fixed-width record.
+// Each field contains the original value extracted from its corresponding position.
 type Record struct {
 	ATSASST     string
 	Structure   string
@@ -22,24 +21,8 @@ type Record struct {
 	Reserved    string
 }
 
-const RecordLength = 80
-
-var fields = []Field{
-	{Name: "COD. ATSASST", Start: 0, End: 3},
-	{Name: "COD. STRUTTURA", Start: 3, End: 9},
-	{Name: "DATA CONTATTO", Start: 9, End: 17},
-	{Name: "COD. SANIT. ASS.", Start: 17, End: 25},
-	{Name: "COD. FISC.", Start: 25, End: 41},
-	{Name: "SESSO", Start: 41, End: 42},
-	{Name: "DATA NASCITA", Start: 42, End: 50},
-	{Name: "RESIDENZA ANAGRAFICA", Start: 50, End: 56},
-	{Name: "CONTATTO UNIVOCO PRESTAZ.", Start: 56, End: 64},
-	{Name: "PROGRESS. INTERNO PRESCRIZ.", Start: 64, End: 66},
-	{Name: "DESTINAZIONE RECORD", Start: 66, End: 67},
-	{Name: "TIPO RECORD", Start: 67, End: 68},
-	{Name: "CAMPO RISERVA", Start: 68, End: 80},
-}
-
+// ParseRecord extracts all fields from a RIA FAM1 record.
+// The input line must have exactly RecordLength characters.
 func ParseRecord(line string) Record {
 	return Record{
 		ATSASST:     line[0:3],

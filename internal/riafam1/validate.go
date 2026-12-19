@@ -9,8 +9,10 @@ import (
 	"time"
 )
 
+// ErrValidationFailed indicates that one or more records failed validation.
 var ErrValidationFailed = errors.New("validation failed")
 
+// Issue describes a validation error found in a specific record field.
 type Issue struct {
 	Line     int
 	Field    string
@@ -19,6 +21,7 @@ type Issue struct {
 	Message  string
 }
 
+// Result contains the validation statistics and all detected issues.
 type Result struct {
 	Total   int
 	Valid   int
@@ -26,6 +29,8 @@ type Result struct {
 	Issues  []Issue
 }
 
+// Validate opens the specified file, validates its records and prints a report.
+// It returns ErrValidationFailed when one or more records are invalid.
 func Validate(filename string) error {
 	file, err := os.Open(filename)
 	if err != nil {
@@ -47,6 +52,8 @@ func Validate(filename string) error {
 	return nil
 }
 
+// validateFile scans and validates all records in the input file.
+// It normalizes the record length and line endings before writing the file back.
 func validateFile(file *os.File) (Result, error) {
 	var result Result
 
@@ -55,6 +62,8 @@ func validateFile(file *os.File) (Result, error) {
 
 	for lineNumber := 1; scanner.Scan(); lineNumber++ {
 		line := strings.TrimSuffix(scanner.Text(), "\r")
+
+		// Remove trailing spaces and restore the reserved 12-character field.
 		line = strings.TrimRight(line, " ") + strings.Repeat(" ", 12)
 
 		result.Total++
@@ -71,16 +80,20 @@ func validateFile(file *os.File) (Result, error) {
 		records = append(records, line)
 	}
 
+	// Return any scanning error instead of silently accepting incomplete input.
 	if err := scanner.Err(); err != nil {
 		return result, fmt.Errorf("reading file: %w", err)
 	}
 
+	// Reject empty input files.
 	if result.Total == 0 {
 		return result, errors.New("input file contains no records")
 	}
 
+	// Rebuild the file using Windows-style line endings.
 	content := strings.Join(records, "\r\n") + "\r\n"
 
+	// Write the normalized content back to the original file.
 	if err := os.WriteFile(file.Name(), []byte(content), 0644); err != nil {
 		return result, fmt.Errorf("writing normalized file: %w", err)
 	}
@@ -88,9 +101,12 @@ func validateFile(file *os.File) (Result, error) {
 	return result, nil
 }
 
+// validateRecord checks the structure and business rules of a RIA FAM1 record.
+// It returns all validation issues found in the specified line.
 func validateRecord(line string, lineNumber int) []Issue {
 	var issues []Issue
 
+	// Reject records with an unexpected length before parsing their fields.
 	if len(line) != RecordLength {
 		return []Issue{{
 			Line:     lineNumber,
@@ -103,6 +119,7 @@ func validateRecord(line string, lineNumber int) []Issue {
 
 	record := ParseRecord(line)
 
+	// add associates a validation error with its field definition.
 	add := func(index int, value, message string) {
 		field := fields[index]
 
@@ -115,6 +132,7 @@ func validateRecord(line string, lineNumber int) []Issue {
 		})
 	}
 
+	// Validate identification codes.
 	if record.ATSASST != "327" {
 		add(0, record.ATSASST, "expected 327")
 	}
@@ -123,6 +141,7 @@ func validateRecord(line string, lineNumber int) []Issue {
 		add(1, record.Structure, "expected 030428")
 	}
 
+	// Validate contact date and personal identification.
 	if !validDate(record.ContactDate) {
 		add(2, record.ContactDate, "invalid date, expected DDMMYYYY")
 	}
@@ -139,6 +158,7 @@ func validateRecord(line string, lineNumber int) []Issue {
 		add(6, record.BirthDate, "invalid date, expected DDMMYYYY")
 	}
 
+	// Validate residence and contact identification codes.
 	if !isDigits(record.Residence) {
 		add(7, record.Residence, "expected 6 digits")
 	}
@@ -147,6 +167,7 @@ func validateRecord(line string, lineNumber int) []Issue {
 		add(8, record.ContactID, "expected 8 digits")
 	}
 
+	// Validate record control fields.
 	if record.Progressive != "00" {
 		add(9, record.Progressive, "expected 00")
 	}
@@ -166,6 +187,8 @@ func validateRecord(line string, lineNumber int) []Issue {
 	return issues
 }
 
+// validDate checks whether a value represents a valid calendar date
+// in DDMMYYYY format.
 func validDate(value string) bool {
 	if len(value) != 8 || !isDigits(value) {
 		return false
@@ -175,6 +198,8 @@ func validDate(value string) bool {
 	return err == nil
 }
 
+// validTaxCode checks whether a tax code contains exactly 16 uppercase
+// alphanumeric ASCII characters.
 func validTaxCode(value string) bool {
 	if len(value) != 16 {
 		return false
@@ -190,6 +215,8 @@ func validTaxCode(value string) bool {
 	return true
 }
 
+// isDigits reports whether a string contains only ASCII digits.
+// Empty strings are considered invalid.
 func isDigits(value string) bool {
 	if value == "" {
 		return false
@@ -204,6 +231,8 @@ func isDigits(value string) bool {
 	return true
 }
 
+// printReport displays the validation results, including all detected issues
+// and a summary of valid and invalid records.
 func printReport(filename string, result Result) {
 	fmt.Println()
 	fmt.Println("FLUX - RIA FAM1 VALIDATOR")

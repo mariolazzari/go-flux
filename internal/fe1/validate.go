@@ -9,8 +9,10 @@ import (
 	"time"
 )
 
+// ErrValidationFailed indicates that one or more records failed validation.
 var ErrValidationFailed = errors.New("validation failed")
 
+// Issue describes a validation error found in a specific record field.
 type Issue struct {
 	Line     int
 	Field    string
@@ -19,6 +21,7 @@ type Issue struct {
 	Message  string
 }
 
+// Result contains the validation statistics and all detected issues.
 type Result struct {
 	Total   int
 	Valid   int
@@ -26,6 +29,8 @@ type Result struct {
 	Issues  []Issue
 }
 
+// Validate opens the specified file, validates its records and prints a report.
+// It returns ErrValidationFailed when one or more records are invalid.
 func Validate(filename string) error {
 	file, err := os.Open(filename)
 	if err != nil {
@@ -47,15 +52,22 @@ func Validate(filename string) error {
 	return nil
 }
 
+// validateFile scans the input file and validates each fixed-width record.
+// It checks the record length before attempting to parse its fields.
 func validateFile(file *os.File) (Result, error) {
 	var result Result
 
 	scanner := bufio.NewScanner(file)
+	lineNumber := 0
 
-	for lineNumber := 1; scanner.Scan(); lineNumber++ {
+	for scanner.Scan() {
+		lineNumber++
+
+		// Remove a trailing carriage return when processing CRLF files.
 		line := strings.TrimSuffix(scanner.Text(), "\r")
 		result.Total++
 
+		// Reject records with an unexpected length before parsing.
 		if len(line) != RecordLength {
 			result.Invalid++
 			result.Issues = append(result.Issues, Issue{
@@ -80,6 +92,7 @@ func validateFile(file *os.File) (Result, error) {
 		result.Issues = append(result.Issues, issues...)
 	}
 
+	// Return any scanning error instead of silently accepting incomplete input.
 	if err := scanner.Err(); err != nil {
 		return result, fmt.Errorf("read file: %w", err)
 	}
@@ -87,9 +100,12 @@ func validateFile(file *os.File) (Result, error) {
 	return result, nil
 }
 
+// validateRecord checks all business rules defined for an FE1 record.
+// Each validation issue includes the corresponding field position.
 func validateRecord(record Record, lineNumber int) []Issue {
 	var issues []Issue
 
+	// add associates a validation error with its field definition.
 	add := func(fieldIndex int, value, message string) {
 		field := fields[fieldIndex]
 
@@ -102,6 +118,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		})
 	}
 
+	// Validate fixed identification codes.
 	if record.ATSCode != "327" {
 		add(0, record.ATSCode, "must be 327")
 	}
@@ -114,6 +131,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(2, record.StructureCode, "must be 327030428")
 	}
 
+	// Validate the reporting period and guest identification.
 	if !validReportingPeriod(record.ReportingPeriod) {
 		add(3, record.ReportingPeriod, "must have format AAAA_01, AAAA_02, AAAA_03 or AAAA_04")
 	}
@@ -126,6 +144,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(5, record.BirthDate, "must be a valid date in YYYYMMDD format")
 	}
 
+	// Validate municipality and ATS identification codes.
 	if !isDigits(record.ISTATMunicipality) {
 		add(6, record.ISTATMunicipality, "must contain 6 digits")
 	}
@@ -134,6 +153,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(7, record.ATSImputation, "must contain 3 digits")
 	}
 
+	// Validate admission and bed classification information.
 	if record.TakeoverType != "1" && record.TakeoverType != "2" {
 		add(8, record.TakeoverType, "must be 1 (ordinary) or 2 (respite)")
 	}
@@ -150,6 +170,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(11, record.UserSpecification, "invalid user specification")
 	}
 
+	// Validate payment status and DRG information.
 	if record.SelfPaying != "1" && record.SelfPaying != "2" {
 		add(12, record.SelfPaying, "must be 1 (yes) or 2 (no)")
 	}
@@ -158,6 +179,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(13, record.DRGCode, "must contain 3 spaces")
 	}
 
+	// Validate admission and discharge dates.
 	if !validDate(record.ConditionStartDate) {
 		add(14, record.ConditionStartDate, "must be a valid date in YYYYMMDD format")
 	}
@@ -167,6 +189,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(15, record.ConditionEndDate, "must be a valid date in YYYYMMDD format or 8 spaces")
 	}
 
+	// Validate the guest's presence status at the end of the reporting period.
 	if record.PresentAtEnd != "1" && record.PresentAtEnd != "2" {
 		add(16, record.PresentAtEnd, "must be 1 (yes) or 2 (no)")
 	} else {
@@ -182,6 +205,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		}
 	}
 
+	// Absence days must be zero for this record type.
 	if record.TotalAbsenceDays != "000" {
 		add(17, record.TotalAbsenceDays, "must be 000")
 	}
@@ -190,6 +214,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(18, record.FSRAbsenceDays, "must be 000")
 	}
 
+	// Validate treatment counts.
 	if !isDigits(record.TotalTreatments) {
 		add(19, record.TotalTreatments, "must contain 3 digits")
 	}
@@ -206,6 +231,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(22, record.TreatmentsOver2, "must contain 3 digits")
 	}
 
+	// Validate treatment tariffs and financial amounts.
 	if !isDigits(record.TariffWithin) {
 		add(23, record.TariffWithin, "must contain 8 digits")
 	}
@@ -234,6 +260,7 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(29, record.AdditionalTicket, "must contain 8 digits")
 	}
 
+	// Self-paying users must not have charges or treatments billed to the FSR.
 	if record.SelfPaying == "1" {
 		if record.TariffWithin != "00000000" {
 			add(23, record.TariffWithin, "must be 00000000 for self-paying users")
@@ -264,6 +291,8 @@ func validateRecord(record Record, lineNumber int) []Issue {
 	return issues
 }
 
+// validReportingPeriod checks whether the reporting period follows
+// the YYYY_NN format and uses one of the four supported periods.
 func validReportingPeriod(value string) bool {
 	if len(value) != 7 || value[4] != '_' {
 		return false
@@ -281,6 +310,8 @@ func validReportingPeriod(value string) bool {
 	}
 }
 
+// validDate checks whether a value represents a valid calendar date
+// in YYYYMMDD format.
 func validDate(value string) bool {
 	if len(value) != 8 || !isDigits(value) {
 		return false
@@ -290,6 +321,8 @@ func validDate(value string) bool {
 	return err == nil
 }
 
+// validUserSpecification checks whether the user specification
+// matches one of the supported FE1 codes.
 func validUserSpecification(value string) bool {
 	switch value {
 	case "RIAAMPRIMCL0AMB",
@@ -302,6 +335,8 @@ func validUserSpecification(value string) bool {
 	}
 }
 
+// isDigits reports whether a string contains only ASCII digits.
+// Empty strings are considered invalid.
 func isDigits(value string) bool {
 	if value == "" {
 		return false
@@ -316,6 +351,7 @@ func isDigits(value string) bool {
 	return true
 }
 
+// printReport displays the validation summary and all detected issues.
 func printReport(result Result) {
 	fmt.Println()
 	fmt.Println("FE1 validation report")
