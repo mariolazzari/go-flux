@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
@@ -10,19 +9,19 @@ import (
 	"github.com/mariolazzari/go-flux/internal/riafam2"
 )
 
-const usage = `FLUX - Fixed Width File Validator
+const usage = `Flux - Fixed-width file validator
 
 Usage:
-  flux [format] filename
+  flux <format> <filename>
 
 Formats:
   -riafam1, -r1    Validate RIA FAM1
   -riafam2, -r2    Validate RIA FAM2
-  -fe1, -f1        Validate FE1
+  -fe1,    -f1     Validate FE1
 
 Examples:
-  flux -r1 fam1.txt
-  flux -r2 fam2.txt
+  flux -r1 riafam1.txt
+  flux -r2 riafam2.txt
   flux -f1 fe1.txt
 
 Options:
@@ -35,56 +34,46 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Print(usage)
-		return 0
+		fmt.Fprint(os.Stderr, usage)
+		return 2
 	}
 
-	if args[0] == "-h" || args[0] == "--help" {
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Print(usage)
 		return 0
 	}
 
 	if len(args) != 2 {
-		fmt.Fprintln(os.Stderr, "Error: expected a format and a filename")
-		fmt.Print(usage)
+		fmt.Fprintln(os.Stderr, "Error: expected a format and a filename.")
+		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
 
 	format := args[0]
 	filename := args[1]
 
-	var err error
+	var validate func(string) error
 
 	switch format {
 	case "-riafam1", "-r1":
-		err = riafam1.Validate(filename)
+		validate = riafam1.Validate
 
 	case "-riafam2", "-r2":
-		err = riafam2.Validate(filename)
+		validate = riafam2.Validate
 
 	case "-fe1", "-f1":
-		err = fe1.Validate(filename)
+		validate = fe1.Validate
 
 	default:
-		fmt.Fprintf(os.Stderr, "Error: unknown format %q\n", format)
-		fmt.Print(usage)
+		fmt.Fprintf(os.Stderr, "Error: unsupported format %q.\n", format)
+		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
 
-	if err == nil {
-		return 0
-	}
-
-	if errors.Is(err, riafam1.ErrValidationFailed) ||
-		errors.Is(err, riafam2.ErrValidationFailed) {
+	if err := validate(filename); err != nil {
+		fmt.Fprintf(os.Stderr, "Validation failed: %v\n", err)
 		return 1
 	}
 
-	if errors.Is(err, fe1.ErrNotImplemented) {
-		fmt.Fprintln(os.Stderr, "Error:", err)
-		return 2
-	}
-
-	fmt.Fprintln(os.Stderr, "Error:", err)
-	return 1
+	return 0
 }
