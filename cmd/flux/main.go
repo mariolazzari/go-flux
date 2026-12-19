@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mariolazzari/flux/internal/fe1"
-	"github.com/mariolazzari/flux/internal/riafam1"
-	"github.com/mariolazzari/flux/internal/riafam2"
+	"github.com/mariolazzari/go-flux/internal/fe1"
+	"github.com/mariolazzari/go-flux/internal/riafam1"
+	"github.com/mariolazzari/go-flux/internal/riafam2"
 )
 
 const usage = `FLUX - Fixed Width File Validator
