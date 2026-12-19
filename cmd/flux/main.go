@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mariolazzari/flux/internal/cli"
-	"github.com/mariolazzari/flux/internal/ria"
+	"github.com/mariolazzari/go-flux/internal/cli"
+	"github.com/mariolazzari/go-flux/internal/ria"
 )
 
 func main() {
