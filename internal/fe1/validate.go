@@ -30,7 +30,6 @@ type Result struct {
 }
 
 // Validate opens the specified file, validates its records and prints a report.
-// It returns ErrValidationFailed when one or more records are invalid.
 func Validate(filename string) error {
 	file, err := os.Open(filename)
 	if err != nil {
@@ -52,8 +51,7 @@ func Validate(filename string) error {
 	return nil
 }
 
-// validateFile scans the input file and validates each fixed-width record.
-// It checks the record length before attempting to parse its fields.
+// validateFile scans the input file and validates its records.
 func validateFile(file *os.File) (Result, error) {
 	var result Result
 
@@ -63,11 +61,9 @@ func validateFile(file *os.File) (Result, error) {
 	for scanner.Scan() {
 		lineNumber++
 
-		// Remove a trailing carriage return when processing CRLF files.
 		line := strings.TrimSuffix(scanner.Text(), "\r")
 		result.Total++
 
-		// Reject records with an unexpected length before parsing.
 		if len(line) != RecordLength {
 			result.Invalid++
 			result.Issues = append(result.Issues, Issue{
@@ -92,7 +88,6 @@ func validateFile(file *os.File) (Result, error) {
 		result.Issues = append(result.Issues, issues...)
 	}
 
-	// Return any scanning error instead of silently accepting incomplete input.
 	if err := scanner.Err(); err != nil {
 		return result, fmt.Errorf("read file: %w", err)
 	}
@@ -100,12 +95,10 @@ func validateFile(file *os.File) (Result, error) {
 	return result, nil
 }
 
-// validateRecord checks all business rules defined for an FE1 record.
-// Each validation issue includes the corresponding field position.
+// validateRecord checks all applicable business rules for an FE1 record.
 func validateRecord(record Record, lineNumber int) []Issue {
 	var issues []Issue
 
-	// add associates a validation error with its field definition.
 	add := func(fieldIndex int, value, message string) {
 		field := fields[fieldIndex]
 
@@ -133,11 +126,11 @@ func validateRecord(record Record, lineNumber int) []Issue {
 
 	// Validate the reporting period and guest identification.
 	if !validReportingPeriod(record.ReportingPeriod) {
-		add(3, record.ReportingPeriod, "must have format AAAA_01, AAAA_02, AAAA_03 or AAAA_04")
+		add(3, record.ReportingPeriod, "must have format YYYY_NN with period 01, 02, 03 or 04")
 	}
 
-	if strings.TrimSpace(record.GuestCode) == "" {
-		add(4, record.GuestCode, "must not be empty")
+	if strings.TrimSpace(record.TaxCode) == "" {
+		add(4, record.TaxCode, "must not be empty")
 	}
 
 	if !validDate(record.BirthDate) {
@@ -184,12 +177,12 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(14, record.ConditionStartDate, "must be a valid date in YYYYMMDD format")
 	}
 
-	if record.ConditionEndDate != "" && record.ConditionEndDate != "        " &&
+	if strings.TrimSpace(record.ConditionEndDate) != "" &&
 		!validDate(record.ConditionEndDate) {
 		add(15, record.ConditionEndDate, "must be a valid date in YYYYMMDD format or 8 spaces")
 	}
 
-	// Validate the guest's presence status at the end of the reporting period.
+	// Validate presence status at the end of the reporting period.
 	if record.PresentAtEnd != "1" && record.PresentAtEnd != "2" {
 		add(16, record.PresentAtEnd, "must be 1 (yes) or 2 (no)")
 	} else {
@@ -210,81 +203,68 @@ func validateRecord(record Record, lineNumber int) []Issue {
 		add(17, record.TotalAbsenceDays, "must be 000")
 	}
 
-	if record.FSRAbsenceDays != "000" {
-		add(18, record.FSRAbsenceDays, "must be 000")
+	if record.SSNAbsenceDays != "000" {
+		add(18, record.SSNAbsenceDays, "must be 000")
 	}
 
-	// Validate treatment counts.
-	if !isDigits(record.TotalTreatments) {
-		add(19, record.TotalTreatments, "must contain 3 digits")
-	}
-
-	if !isDigits(record.TreatmentsWithin) {
-		add(20, record.TreatmentsWithin, "must contain 3 digits")
-	}
-
-	if !isDigits(record.TreatmentsOver1) {
-		add(21, record.TreatmentsOver1, "must contain 3 digits")
-	}
-
+	// Validate treatment count.
 	if !isDigits(record.TreatmentsOver2) {
-		add(22, record.TreatmentsOver2, "must contain 3 digits")
+		add(19, record.TreatmentsOver2, "must contain 3 digits")
 	}
 
 	// Validate treatment tariffs and financial amounts.
 	if !isDigits(record.TariffWithin) {
-		add(23, record.TariffWithin, "must contain 8 digits")
+		add(20, record.TariffWithin, "must contain 8 digits")
 	}
 
 	if !isDigits(record.TariffOver1) {
-		add(24, record.TariffOver1, "must contain 8 digits")
+		add(21, record.TariffOver1, "must contain 8 digits")
 	}
 
 	if !isDigits(record.TariffOver2) {
-		add(25, record.TariffOver2, "must contain 8 digits")
+		add(22, record.TariffOver2, "must contain 8 digits")
 	}
 
-	if record.AdditionalTariff != "00000000" {
-		add(26, record.AdditionalTariff, "must be 00000000")
+	if !isDigits(record.RSATariff) {
+		add(23, record.RSATariff, "must contain 8 digits")
 	}
 
 	if !isDigits(record.BudgetTariff) {
-		add(27, record.BudgetTariff, "must contain 8 digits")
+		add(24, record.BudgetTariff, "must contain 8 digits")
 	}
 
 	if !isDigits(record.BaseTicket) {
-		add(28, record.BaseTicket, "must contain 8 digits")
+		add(25, record.BaseTicket, "must contain 8 digits")
 	}
 
 	if !isDigits(record.AdditionalTicket) {
-		add(29, record.AdditionalTicket, "must contain 8 digits")
+		add(26, record.AdditionalTicket, "must contain 8 digits")
 	}
 
-	// Self-paying users must not have charges or treatments billed to the FSR.
+	// Self-paying users must not have charges billed to the SSN.
 	if record.SelfPaying == "1" {
 		if record.TariffWithin != "00000000" {
-			add(23, record.TariffWithin, "must be 00000000 for self-paying users")
+			add(20, record.TariffWithin, "must be 00000000 for self-paying users")
 		}
+
 		if record.TariffOver1 != "00000000" {
-			add(24, record.TariffOver1, "must be 00000000 for self-paying users")
+			add(21, record.TariffOver1, "must be 00000000 for self-paying users")
 		}
+
 		if record.TariffOver2 != "00000000" {
-			add(25, record.TariffOver2, "must be 00000000 for self-paying users")
+			add(22, record.TariffOver2, "must be 00000000 for self-paying users")
 		}
+
 		if record.BudgetTariff != "00000000" {
-			add(27, record.BudgetTariff, "must be 00000000 for self-paying users")
+			add(24, record.BudgetTariff, "must be 00000000 for self-paying users")
 		}
+
 		if record.BaseTicket != "00000000" {
-			add(28, record.BaseTicket, "must be 00000000 for self-paying users")
+			add(25, record.BaseTicket, "must be 00000000 for self-paying users")
 		}
+
 		if record.AdditionalTicket != "00000000" {
-			add(29, record.AdditionalTicket, "must be 00000000 for self-paying users")
-		}
-		if record.TreatmentsOver1 != "000" {
-			add(21, record.TreatmentsOver1, "must be 000 for self-paying users")
-		}
-		if record.TreatmentsOver2 != "000" {
-			add(22, record.TreatmentsOver2, "must be 000 for self-paying users")
+			add(26, record.AdditionalTicket, "must be 00000000 for self-paying users")
 		}
 	}
 
@@ -310,8 +290,7 @@ func validReportingPeriod(value string) bool {
 	}
 }
 
-// validDate checks whether a value represents a valid calendar date
-// in YYYYMMDD format.
+// validDate checks whether a value represents a valid calendar date.
 func validDate(value string) bool {
 	if len(value) != 8 || !isDigits(value) {
 		return false
@@ -336,7 +315,6 @@ func validUserSpecification(value string) bool {
 }
 
 // isDigits reports whether a string contains only ASCII digits.
-// Empty strings are considered invalid.
 func isDigits(value string) bool {
 	if value == "" {
 		return false
